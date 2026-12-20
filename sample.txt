@@ -1,0 +1,4 @@
+New checkout page - ship asap please
+We should probably redo payments, someone look at it. TBD on design sign-off.
+Maybe use the new API, depends on the vendor. No tests yet, just push it Friday-ish.
+Also add gift cards while we are at it.

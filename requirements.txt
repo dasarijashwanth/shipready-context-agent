@@ -1,0 +1,2 @@
+# Only needed for the Fetch.ai agent. Engine, web app, and tests are stdlib-only.
+uagents>=0.22
