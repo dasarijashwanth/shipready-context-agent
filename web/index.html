@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipReady Context Agent: evidence-backed go / no-go</title>
+<meta name="description" content="Paste messy team context and get a ship-readiness score, risks, owners, and next actions. Deterministic, no API key needed.">
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2c3038;--text:#e8eaed;--muted:#9aa0a6;
+--blue:#4f7cff;--green:#34c759;--amber:#ffb340;--red:#ff5c5c}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:0 auto;padding:2rem 1rem 3rem;background:var(--bg);color:var(--text);line-height:1.5}
+h1{font-size:2rem;margin:0 0 .25rem}h2{font-size:1.15rem;margin:0 0 .5rem}h3{margin:0 0 .5rem}
+.sub{color:var(--muted);margin:0 0 1rem}
+.badges{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.badge{border:1px solid var(--line);border-radius:999px;padding:.25rem .75rem;font-size:.85rem;color:var(--muted)}
+.badge b{color:var(--text);font-weight:600}
+label{font-weight:600;display:block;margin-bottom:.4rem}
+textarea{width:100%;min-height:180px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;resize:vertical}
+textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
+button{background:var(--blue);color:#fff;border:0;padding:11px 20px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer}
+button.secondary{background:var(--card);color:var(--text);border:1px solid var(--line)}
+button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#meta{color:var(--muted);font-size:.85rem;margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .card{margin:0}
+@media(max-width:640px){.grid{grid-template-columns:1fr}h1{font-size:1.6rem}}
+.score{font-size:52px;font-weight:800;line-height:1}
+.verdict{font-size:1.1rem;font-weight:700;margin:.4rem 0}
+.go{color:var(--green)}.cond{color:var(--amber)}.nogo{color:var(--red)}
+.bar{height:12px;background:#333;border-radius:6px;overflow:hidden;margin:.6rem 0}
+.fill{height:100%;border-radius:6px;transition:width .35s ease}
+ul{margin:.25rem 0;padding-left:1.2rem}li{margin:.3rem 0}
+.check{list-style:none;padding:0}.check li{display:flex;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line);padding:.35rem 0}
+.check li:last-child{border-bottom:0}
+.pass{color:var(--green);font-weight:700}.fail{color:var(--red);font-weight:700}
+.w{color:var(--muted);font-size:.85rem;white-space:nowrap}
+small,code{color:var(--muted)}code{background:#11141a;padding:.1rem .35rem;border-radius:5px;font-size:.88em}
+.status{white-space:pre-wrap;word-break:break-word}
+footer{margin-top:2rem;color:var(--muted);font-size:.9rem}
+</style></head><body>
+<header>
+<h1>🚀 ShipReady Context Agent</h1>
+<p class="sub">Paste messy team context (ticket, notes, chat thread). Get a ship score out of 100, what is missing, risks, named owners, and concrete next actions. Same input, same score, every time.</p>
+<div class="badges" aria-label="How it works">
+<span class="badge"><b>Risk agent</b> TBDs, blockers, scope creep</span>
+<span class="badge"><b>Docs agent</b> criteria, rollback, metric</span>
+<span class="badge"><b>Owner agent</b> owners and dates</span>
+<span class="badge"><b>Coordinator</b> go / conditional / no-go</span>
+<span class="badge">No API key needed</span>
+</div>
+</header>
+
+<main>
+<label for="ctx">Team context to score</label>
+<textarea id="ctx" placeholder="Paste ticket / notes / thread here, or try a sample below."></textarea>
+<div class="row">
+<button type="button" onclick="run()">Score it</button>
+<button type="button" class="secondary" onclick="sample('ready')">Ready sample</button>
+<button type="button" class="secondary" onclick="sample('messy')">Messy sample</button>
+<button type="button" class="secondary" onclick="sample('conditional')">Conditional sample</button>
+<button type="button" class="secondary" id="dlBtn" onclick="downloadReport()" disabled>Download .md</button>
+<button type="button" class="secondary" id="copyBtn" onclick="copyReport()" disabled>Copy report</button>
+<span id="meta">Ctrl+Enter to score</span>
+</div>
+<div id="out" aria-live="polite"></div>
+
+<section class="card" aria-labelledby="fw">
+<h2 id="fw">⚡ Fireworks + Nexus</h2>
+<p>Built for the <b>Fireworks Ultra-fast Buildathon</b> (ends Dec 20, 2026), with Nexus used during the build. One core engine, two surfaces: this static web app and a Fetch.ai agent for ASI:One chat (Merry Shipmas).</p>
+<ul>
+<li><b>Deterministic by default:</b> the 9 weighted checks and risk deductions run locally in your browser (JS port of <code>shipready_engine.py</code>). No key, no network call, never fails on a rate limit.</li>
+<li><b>Optional Fireworks enrichment:</b> server-side, set <code>SHIPREADY_LLM_API_KEY</code> and <code>llm.py</code> calls the Fireworks OpenAI-compatible endpoint (<code>api.fireworks.ai/inference/v1</code>, default model <code>accounts/fireworks/models/llama-v3p3-70b-instruct</code>) to rewrite the report as a crisp exec brief. Override with <code>SHIPREADY_LLM_URL</code> / <code>SHIPREADY_LLM_MODEL</code>. If the call fails, the deterministic report stands.</li>
+<li><b>Why this split:</b> scoring stays auditable and reproducible; the LLM only rewrites, it never invents the verdict.</li>
+</ul>
+<small>Run locally: <code>python app.py</code> then open <code>http://localhost:8000</code>, or deploy this file as-is to any static host. <code>POST /api/analyze {"text": "..."}</code> returns the Python engine's JSON report.</small>
+</section>
+</main>
+
+<footer>Also available as a Fetch.ai agent for ASI:One chat. See the project README for setup, scoring weights, and tests.</footer>
+
+<script>
+// JS port of shipready_engine.py: keep patterns, weights, and messages in sync.
+const CHECKS=[
+["Acceptance criteria",18,[/acceptance criteria/,/\bgiven\b.+\bwhen\b.+\bthen\b/,/definition of done/,/\bdone when\b/],"No acceptance criteria: nobody can prove this is done.","Write 3-5 acceptance criteria (Given/When/Then)."],
+["Named owner",14,[/owner\s*[:\-]/,/assigned to/,/assignee/,/@[a-z][\w.]+/],"No named owner: work without an owner stalls.","Name one owner who is accountable for shipping."],
+["Deadline",12,[/deadline/,/\bdue\b/,/\bby (mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d)/,/\b\d{4}-\d{2}-\d{2}\b/,/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/],"No deadline: 'soon' is not a date.","Set a ship date and a check-in date before it."],
+["Test / QA plan",12,[/\btest(s|ing|ed)?\b/,/\bqa\b/,/verified/,/regression/],"No test or QA plan mentioned.","Add a test plan: what is tested, by whom, pass bar."],
+["Rollback plan",10,[/rollback/,/revert/,/feature flag/,/kill switch/,/backout/],"No rollback plan if this breaks in production.","Write the rollback step (flag off / revert) before shipping."],
+["Scope boundaries",10,[/out of scope/,/\bscope\b/,/non-goal/,/not included/,/\bmvp\b/],"Scope is unbounded: no out-of-scope line.","List what is explicitly out of scope for this ship."],
+["Dependencies named",8,[/depend/,/blocked by/,/waiting on/,/\bapi\b/,/third.party/,/upstream/],"Dependencies are not named, so surprises are likely.","List every dependency and its current status."],
+["Docs / links",8,[/https?:\/\//,/\bdoc(s|ument)?\b/,/runbook/,/spec\b/],"No docs or links: context lives in someone's head.","Link the spec/runbook so anyone can pick this up."],
+["Success metric",8,[/metric/,/\bkpi\b/,/success (is|means|criteria)/,/measure/,/conversion/,/latency/],"No success metric: shipping is not the same as working.","Pick one metric and the number that means success."]];
+const RISKS=[[/\btbd\b|\bto be decided\b|\bunknown\b/,"Open TBDs in the context."],
+[/\bblocked\b|\bblocker\b/,"Something is explicitly blocked."],
+[/\basap\b|\burgent\b|\bhotfix\b/,"Urgency language: rushed ships skip checks."],
+[/\bmaybe\b|\bprobably\b|\bsomehow\b|\bjust\b/,"Vague language hides unmade decisions."],
+[/\bno (owner|deadline|tests?|plan)\b/,"Context itself admits a missing piece."],
+[/\bwaiting on\b/,"Waiting on someone/something outside the team."],
+[/\bprod(uction)? (is )?down\b|\boutage\b|\bincident\b/,"Production incident pressure."],
+[/\bscope creep\b|\balso add\b|\bone more thing\b/,"Scope creep signal."]];
+const SAMPLES={
+ready:"Checkout revamp. Owner: Priya Nair. Due by Fri 2026-12-19. Acceptance criteria: Given a saved card, when user taps pay, then order confirms. Tests: QA regression pass. Rollback: feature flag off. Out of scope: refunds. Depends on payments API. Spec: https://example.com/spec. Metric: conversion +2%.",
+conditional:"Search filters. Owner: Sam Lee. Due by 2026-12-22. Acceptance criteria: Given a query, when filters apply, then results update. Tests: QA regression pass. Depends on search API. Spec: https://example.com/search. No rollback plan yet. Metric: TBD.",
+messy:"New checkout, ship asap. Someone fix payments. TBD design. Maybe new API, depends on vendor, waiting on their reply. No tests yet, no owner, push Friday-ish. Also add gift cards."};
+
+const NEG_B=/\b(no|not|none|missing|without|never|lacks?)\b[^.;:]{0,24}$/;
+const NEG_A=/^[^.;]{0,20}\b(none|tbd|missing|not yet|unknown|n\/a)\b/;
+function positiveMatch(low,pat){
+  const re=new RegExp(pat.source,"g");let m;
+  while((m=re.exec(low))){
+    if(NEG_B.test(low.slice(Math.max(0,m.index-32),m.index)))continue;
+    if(NEG_A.test(low.slice(m.index+m[0].length,m.index+m[0].length+28)))continue;
+    return m;}
+  return null;}
+function analyze(text){
+  text=(text||"").trim();
+  if(!text)return{score:0,verdict:"No context",goNoGo:"NO-GO",confidence:"low (thin context)",
+    missing:["Paste some team context first."],risks:[],owners:[],
+    actions:["Paste a ticket, notes, or thread, or try a sample."],
+    checklist:CHECKS.map(([label,w])=>({label,w,done:false,evidence:null})),
+    fixFirst:[],pathToGo:{needed:80,steps:[],projected:0},
+    status:"No context provided yet."};
+  const low=text.toLowerCase();let score=0;const missing=[],actions=[],checklist=[];
+  for(const[label,w,pats,miss,act]of CHECKS){
+    let match=null;for(const p of pats){match=positiveMatch(low,p);if(match)break;}
+    const done=!!match;
+    const evidence=match?"..."+text.slice(Math.max(0,match.index-35),match.index+match[0].length+35).replace(/\n/g," ").trim()+"...":null;
+    checklist.push({label,w,done,evidence,action:act});
+    if(done)score+=w;else{missing.push(miss);actions.push(act);}}
+  const risks=RISKS.filter(([p])=>p.test(low)).map(([,m])=>m);
+  if(/\b(ready to ship|ship it|go live|ready for launch)\b/.test(low)&&/\b(blocked|tbd|no (owner|tests?|deadline|plan))\b/.test(low))
+    risks.push("Contradiction: claimed ready while blockers/gaps are open.");
+  score=Math.max(0,Math.min(100,score-4*risks.length));
+  if(risks.length)actions.push("Resolve or explicitly accept each listed risk before shipping.");
+  const owners=[...new Set([...text.matchAll(/(?:owner|assignee|assigned to|lead)\s*[:\-]?\s*@?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/gi)].map(m=>m[1])
+    .concat([...text.matchAll(/@([A-Za-z][\w.]{1,30})/g)].map(m=>m[1])))]
+    .filter(n=>!["owner","the","a","team","everyone","someone","anyone","tbd","none","unassigned"].includes(n.toLowerCase().split(" ")[0])).slice(0,6);
+  const verdict=score>=80?"Ship it":score>=55?"Almost: fix the gaps":score>=30?"Not ready":"Do not ship yet";
+  const goNoGo=score>=80?"GO":score>=55?"CONDITIONAL GO":"NO-GO";
+  const confidence=text.length>300?"high":text.length>100?"medium":"low (thin context)";
+  const status=`Status: ${text.split("\n")[0].slice(0,90)} | Ship score ${score}/100 (${verdict}). `+
+    `Owner: ${owners.join(", ")||"unassigned"}. Top gap: ${missing[0]||"none"}. `+
+    `Next: ${actions[0]||"ship and watch the metric"}.`;
+  const gaps=checklist.filter(c=>!c.done).sort((a,b)=>b.w-a.w);
+  const fixFirst=gaps.map(c=>({item:c.label,points:c.w,action:c.action}));
+  const steps=[];let projected=score;
+  for(const c of gaps){if(projected>=80)break;steps.push(c.label);projected=Math.min(100,projected+c.w);}
+  const pathToGo={needed:Math.max(0,80-score),steps,projected};
+  return{score,verdict,goNoGo,confidence,missing,risks,owners,actions,checklist,status,fixFirst,pathToGo};
+}
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function listCard(title,items,empty){
+  return `<div class="card"><h3>${title}</h3>`+
+    (items.length?`<ul>${items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`:`<p>${esc(empty)}</p>`)+`</div>`;}
+let lastReport="";
+function run(){
+  const r=analyze(document.getElementById("ctx").value);
+  const cls=r.goNoGo==="GO"?"go":r.goNoGo==="CONDITIONAL GO"?"cond":"nogo";
+  const barColor=r.score>=80?"var(--green)":r.score>=55?"var(--amber)":"var(--red)";
+  document.getElementById("out").innerHTML=
+   `<div class="card"><div class="score">${r.score}<small>/100</small></div>
+    <p class="verdict ${cls}">${esc(r.goNoGo)}: ${esc(r.verdict)}</p>
+    <div class="bar" role="img" aria-label="Ship score ${r.score} out of 100"><div class="fill" style="width:${r.score}%;background:${barColor}"></div></div>
+    <p>Owners: <b>${esc(r.owners.join(", ")||"none named")}</b> · Confidence: ${esc(r.confidence)} · ${r.checklist.filter(c=>c.done).length}/9 checks pass</p></div>
+    <div class="grid">
+    <div class="card"><h3>Checklist</h3><ul class="check">${r.checklist.map(c=>
+      `<li><span><span class="${c.done?"pass":"fail"}">${c.done?"✓":"✗"}</span> ${esc(c.label)}${c.evidence?`<br><small>${esc(c.evidence)}</small>`:""}</span><span class="w">${c.done?"+":""}${c.done?c.w:"0/"+c.w}</span></li>`).join("")}</ul></div>
+    ${listCard("Missing",r.missing,"Nothing missing.")}
+    ${listCard("Risks (Risk agent)",r.risks,"No risk signals.")}
+    ${listCard("Next actions",r.actions,"Ship it and watch the metric.")}
+    </div>
+    ${r.fixFirst.length?`<div class="card"><h3>Fix first (points recoverable)</h3><ul>${r.fixFirst.slice(0,4).map(f=>`<li><b>${esc(f.item)} (+${f.points})</b>: ${esc(f.action)}</li>`).join("")}</ul>${r.pathToGo.steps.length?`<p>Path to GO: fix ${esc(r.pathToGo.steps.join(", "))} -&gt; projected ${r.pathToGo.projected}/100${r.risks.length?" (also resolve listed risks)":""}</p>`:""}</div>`:""}
+    <div class="card"><h3>Draft status update</h3><p class="status">${esc(r.status)}</p></div>`;
+  lastReport=`ShipReady report\nScore: ${r.score}/100 (${r.goNoGo}: ${r.verdict})\n`+
+    `Owners: ${r.owners.join(", ")||"none named"}\nConfidence: ${r.confidence}\n`+
+    `Missing: ${r.missing.join(" ")||"none"}\nRisks: ${r.risks.join(" ")||"none"}\n`+
+    `Next actions: ${r.actions.join(" ")||"ship and watch the metric"}\n${r.status}`;
+  document.getElementById("copyBtn").disabled=false;
+  document.getElementById("dlBtn").disabled=false;
+}
+function downloadReport(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([lastReport],{type:"text/markdown"}));
+  a.download="shipready-report.md";a.click();URL.revokeObjectURL(a.href);}
+function sample(kind){document.getElementById("ctx").value=SAMPLES[kind];run();}
+async function copyReport(){
+  const btn=document.getElementById("copyBtn");
+  try{await navigator.clipboard.writeText(lastReport);btn.textContent="Copied ✓";}
+  catch(e){btn.textContent="Copy failed: select manually";}
+  setTimeout(()=>btn.textContent="Copy report",2000);
+}
+document.getElementById("ctx").addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter")run();});
+document.getElementById("ctx").addEventListener("input",e=>{
+  document.getElementById("meta").textContent=
+    `${e.target.value.length} chars · Ctrl+Enter to score`;});
+</script>
+</body></html>
